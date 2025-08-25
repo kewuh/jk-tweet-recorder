@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tweet Moderation - Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .navbar-brand {
+            font-weight: 600;
+        }
+        .tweet-card {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            margin-bottom: 1.5rem;
+            border: none;
+            transition: all 0.3s ease;
+        }
+        .tweet-card:hover {
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+        }
+        .tweet-card.transphobic {
+            border-left: 5px solid #dc3545;
+            background-color: #fff5f5;
+        }
+        .tweet-text {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin-bottom: 1rem;
+        }
+        .engagement-stats {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        .engagement-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+        .btn-transphobic {
+            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+            border: none;
+            border-radius: 10px;
+            padding: 0.5rem 1rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        .btn-transphobic:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(220, 53, 69, 0.4);
+        }
+        .btn-unmark {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            border: none;
+            border-radius: 10px;
+            padding: 0.5rem 1rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        .btn-unmark:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(40, 167, 69, 0.4);
+        }
+        .transphobic-badge {
+            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: inline-block;
+            margin-bottom: 1rem;
+        }
+        .notes-section {
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-top: 1rem;
+        }
+        .modal-content {
+            border-radius: 15px;
+            border: none;
+        }
+        .modal-header {
+            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+            color: white;
+            border-radius: 15px 15px 0 0;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/admin">
+                <i class="fas fa-shield-alt me-2"></i>
+                JK Rowling Tweet Admin
+            </a>
+            
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/admin">
+                    <i class="fas fa-tachometer-alt me-1"></i>
+                    Dashboard
+                </a>
+                <a class="nav-link active" href="/admin/tweets">
+                    <i class="fas fa-list-check me-1"></i>
+                    Moderate Tweets
+                </a>
+                <a class="nav-link" href="/admin/transphobic-tweets">
+                    <i class="fas fa-exclamation-triangle me-1"></i>
+                    Transphobic Tweets
+                </a>
+                <span class="navbar-text me-3">
+                    <i class="fas fa-user me-1"></i>
+                    {{ admin_auth.get_current_user() }}
+                </span>
+                <a class="nav-link" href="/admin/logout">
+                    <i class="fas fa-sign-out-alt me-1"></i>
+                    Logout
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <!-- Header -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <h1 class="display-5 fw-bold text-dark">
+                    <i class="fas fa-list-check me-3"></i>
+                    Tweet Moderation
+                </h1>
+                <p class="lead text-muted">
+                    Review and mark tweets as transphobic
+                </p>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <label class="form-label">Filter by Status</label>
+                                <select class="form-select" id="status-filter">
+                                    <option value="all">All Tweets</option>
+                                    <option value="transphobic">Marked Transphobic</option>
+                                    <option value="not-transphobic">Not Marked</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Sort by</label>
+                                <select class="form-select" id="sort-filter">
+                                    <option value="date">Date (Newest)</option>
+                                    <option value="engagement">Engagement</option>
+                                    <option value="marked">Recently Marked</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Limit</label>
+                                <select class="form-select" id="limit-filter">
+                                    <option value="20">20 Tweets</option>
+                                    <option value="50" selected>50 Tweets</option>
+                                    <option value="100">100 Tweets</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">&nbsp;</label>
+                                <button class="btn btn-primary w-100" onclick="loadTweets()">
+                                    <i class="fas fa-sync-alt me-2"></i>
+                                    Refresh
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tweets Container -->
+        <div id="tweets-container">
+            <div class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Loading tweets...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mark Transphobic Modal -->
+    <div class="modal fade" id="transphobicModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Mark Tweet as Transphobic
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Tweet Text</label>
+                        <div class="form-control-plaintext" id="modal-tweet-text"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="transphobic-notes" class="form-label">Notes (Optional)</label>
+                        <textarea class="form-control" id="transphobic-notes" rows="3" 
+                                  placeholder="Add notes about why this tweet is transphobic..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" onclick="confirmMarkTransphobic()">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Mark as Transphobic
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentTweetId = null;
+        let transphobicModal = null;
+
+        // Initialize modal
+        document.addEventListener('DOMContentLoaded', function() {
+            transphobicModal = new bootstrap.Modal(document.getElementById('transphobicModal'));
+            loadTweets();
+        });
+
+        // Load tweets
+        async function loadTweets() {
+            const container = document.getElementById('tweets-container');
+            container.innerHTML = `
+                <div class="text-center">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Loading tweets...</p>
+                </div>
+            `;
+
+            try {
+                const limit = document.getElementById('limit-filter').value;
+                const response = await fetch(`/admin/api/tweets?limit=${limit}`);
+                const data = await response.json();
+
+                if (data.tweets && data.tweets.length > 0) {
+                    const tweetsHtml = data.tweets.map(tweet => createTweetHTML(tweet)).join('');
+                    container.innerHTML = tweetsHtml;
+                } else {
+                    container.innerHTML = `
+                        <div class="text-center">
+                            <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                            <h4 class="text-muted">No tweets found</h4>
+                            <p class="text-muted">There are no tweets to moderate at this time.</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error loading tweets:', error);
+                container.innerHTML = `
+                    <div class="text-center">
+                        <i class="fas fa-exclamation-triangle fa-3x text-danger mb-3"></i>
+                        <h4 class="text-danger">Error loading tweets</h4>
+                        <p class="text-muted">Please try refreshing the page.</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Create tweet HTML
+        function createTweetHTML(tweet) {
+            const isTransphobic = tweet.is_transphobic || false;
+            const transphobicClass = isTransphobic ? 'transphobic' : '';
+            const publishedDate = tweet.published_at ? new Date(tweet.published_at).toLocaleDateString() : 'Unknown date';
+            
+            return `
+                <div class="card tweet-card ${transphobicClass}" data-tweet-id="${tweet.tweet_id}">
+                    <div class="card-body">
+                        ${isTransphobic ? `
+                            <div class="transphobic-badge">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                MARKED AS TRANSPHOBIC
+                            </div>
+                        ` : ''}
+                        
+                        <div class="tweet-text">
+                            ${tweet.sanitized_text || tweet.text || 'No text available'}
+                        </div>
+                        
+                        <div class="engagement-stats">
+                            <div class="engagement-item">
+                                <i class="fas fa-heart text-danger"></i>
+                                <span>${tweet.likes_count || 0}</span>
+                            </div>
+                            <div class="engagement-item">
+                                <i class="fas fa-retweet text-success"></i>
+                                <span>${tweet.shares_count || 0}</span>
+                            </div>
+                            <div class="engagement-item">
+                                <i class="fas fa-comment text-primary"></i>
+                                <span>${tweet.comments_count || 0}</span>
+                            </div>
+                            <div class="engagement-item">
+                                <i class="fas fa-eye text-info"></i>
+                                <span>${tweet.views_count || 0}</span>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between align-items-center">
+                            <small class="text-muted">
+                                <i class="fas fa-calendar me-1"></i>
+                                ${publishedDate}
+                                ${tweet.url ? `
+                                    <a href="${tweet.url}" target="_blank" class="ms-2">
+                                        <i class="fas fa-external-link-alt"></i>
+                                        View Tweet
+                                    </a>
+                                ` : ''}
+                            </small>
+                            
+                            <div class="btn-group">
+                                ${isTransphobic ? `
+                                    <button class="btn btn-unmark" onclick="unmarkTransphobic('${tweet.tweet_id}')">
+                                        <i class="fas fa-check me-2"></i>
+                                        Unmark
+                                    </button>
+                                    <button class="btn btn-outline-secondary" onclick="viewNotes('${tweet.tweet_id}', '${tweet.transphobic_notes || ''}')">
+                                        <i class="fas fa-eye me-2"></i>
+                                        View Notes
+                                    </button>
+                                ` : `
+                                    <button class="btn btn-transphobic" onclick="markTransphobic('${tweet.tweet_id}', \`${tweet.sanitized_text || tweet.text || ''}\`)">
+                                        <i class="fas fa-exclamation-triangle me-2"></i>
+                                        Mark Transphobic
+                                    </button>
+                                `}
+                            </div>
+                        </div>
+                        
+                        ${isTransphobic && tweet.transphobic_notes ? `
+                            <div class="notes-section">
+                                <strong>Notes:</strong> ${tweet.transphobic_notes}
+                                <br>
+                                <small class="text-muted">
+                                    Marked by ${tweet.marked_by || 'admin'} on ${tweet.marked_at ? new Date(tweet.marked_at).toLocaleDateString() : 'unknown date'}
+                                </small>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Mark tweet as transphobic
+        function markTransphobic(tweetId, tweetText) {
+            currentTweetId = tweetId;
+            document.getElementById('modal-tweet-text').textContent = tweetText;
+            document.getElementById('transphobic-notes').value = '';
+            transphobicModal.show();
+        }
+
+        // Confirm mark transphobic
+        async function confirmMarkTransphobic() {
+            const notes = document.getElementById('transphobic-notes').value;
+            
+            try {
+                const response = await fetch('/admin/api/mark-transphobic', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        tweet_id: currentTweetId,
+                        notes: notes
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    transphobicModal.hide();
+                    showAlert('Tweet marked as transphobic successfully!', 'success');
+                    loadTweets(); // Refresh the list
+                } else {
+                    showAlert('Error: ' + data.error, 'danger');
+                }
+            } catch (error) {
+                console.error('Error marking tweet:', error);
+                showAlert('Error marking tweet as transphobic', 'danger');
+            }
+        }
+
+        // Unmark tweet
+        async function unmarkTransphobic(tweetId) {
+            if (!confirm('Are you sure you want to unmark this tweet as transphobic?')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch('/admin/api/unmark-transphobic', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        tweet_id: tweetId
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showAlert('Tweet unmarked successfully!', 'success');
+                    loadTweets(); // Refresh the list
+                } else {
+                    showAlert('Error: ' + data.error, 'danger');
+                }
+            } catch (error) {
+                console.error('Error unmarking tweet:', error);
+                showAlert('Error unmarking tweet', 'danger');
+            }
+        }
+
+        // View notes
+        function viewNotes(tweetId, notes) {
+            alert(`Notes for tweet ${tweetId}:\n\n${notes || 'No notes available'}`);
+        }
+
+        // Show alert
+        function showAlert(message, type) {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+            alertDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+            alertDiv.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            document.body.appendChild(alertDiv);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (alertDiv.parentNode) {
+                    alertDiv.remove();
+                }
+            }, 5000);
+        }
+    </script>
+</body>
+</html> 
